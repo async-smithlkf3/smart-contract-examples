@@ -1,5 +1,5 @@
 // Imports
-const ethers = await import("npm:ethers");
+const ethers = await import("npm:ethers@6.10.0");
 
 // Constants
 const RPC_URL = "https://ethereum.publicnode.com";
@@ -63,6 +63,7 @@ class FunctionsJsonRpcProvider extends ethers.JsonRpcProvider {
     super(url);
     this.url = url;
   }
+
   async _send(payload) {
     let resp = await fetch(this.url, {
       method: "POST",
