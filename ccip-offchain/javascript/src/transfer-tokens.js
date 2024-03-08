@@ -5,7 +5,7 @@ const {
   getPrivateKey,
   getMessageState,
 } = require("./config");
-const ethers = require("ethers");
+const { ethers, JsonRpcProvider } = require("ethers");
 const routerAbi = require("../../abi/Router.json");
 const offRampAbi = require("../../abi/OffRamp.json");
 const erc20Abi = require("../../abi/IERC20Metadata.json");
@@ -65,7 +65,7 @@ const transferTokens = async () => {
   // fetch the signer privateKey
   const privateKey = getPrivateKey();
   // Initialize a provider using the obtained RPC URL
-  const provider = new ethers.JsonRpcProvider(rpcUrl);
+  const provider = new JsonRpcProvider(rpcUrl);
   const wallet = new ethers.Wallet(privateKey);
   const signer = wallet.connect(provider);
 
@@ -84,7 +84,7 @@ const transferTokens = async () => {
   );
 
   // Default number of confirmations blocks to wait for
-  const DEFAULT_VERIFICATION_BLOCK_CONFIRMATIONS = 1;
+  const DEFAULT_VERIFICATION_BLOCK_CONFIRMATIONS = 2;
 
   /* 
   ==================================================
@@ -97,9 +97,7 @@ const transferTokens = async () => {
   );
 
   if (!isChainSupported) {
-    throw new Error(
-      `Lane ${chain}->${destinationChainSelector} is not supported}`
-    );
+    throw new Error(`Lane ${chain}->${destinationChain} is not supported}`);
   }
 
   /* 
@@ -231,9 +229,7 @@ const transferTokens = async () => {
         `Approving router ${sourceRouterAddress} to spend fees ${fees} of feeToken ${feeTokenAddress}\n`
       );
       approvalTx = await erc20Fees.approve(sourceRouterAddress, fees); // 1 approval for the fees token
-      const receiptTmp = await approvalTx.wait(
-        DEFAULT_VERIFICATION_BLOCK_CONFIRMATIONS
-      );
+
       console.log(`Approval done. Transaction: ${approvalTx.hash}\n`);
     }
 
@@ -285,7 +281,7 @@ const transferTokens = async () => {
   const destinationRpcUrl = getProviderRpcUrl(destinationChain);
 
   // Initialize providers for interacting with the blockchains
-  const destinationProvider = new ethers.JsonRpcProvider(destinationRpcUrl);
+  const destinationProvider = new JsonRpcProvider(destinationRpcUrl);
   const destinationRouterAddress = getRouterConfig(destinationChain).router;
 
   // Instantiate the router contract on the destination chain
@@ -315,8 +311,11 @@ const transferTokens = async () => {
           offRampAbi,
           destinationProvider
         );
-        const events = await offRampContract.queryFilter(
+        const executionStateChangeEvent = offRampContract.filters[
           "ExecutionStateChanged"
+        ](undefined, messageId, undefined, undefined);
+        const events = await offRampContract.queryFilter(
+          executionStateChangeEvent
         );
 
         // Check if an event with the specific messageId exists and log its status
